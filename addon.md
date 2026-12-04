@@ -17,7 +17,7 @@ Do not blindly use old hardcoded build numbers.
 Run:
 
 ```bash
-for ADDON in kube-proxy vpc-cni coredns; do
+for ADDON in kube-proxy vpc-cni coredns aws-ebs-csi-driver eks-pod-identity-agent metrics-server; do
 
   echo "Available versions for $ADDON"
 
