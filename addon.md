@@ -1,24 +1,20 @@
-## 4. Upgrade EKS Managed Add-ons
+# EKS Add-ons Upgrade (Kubernetes 1.36)
 
-After the control plane reaches 1.36, upgrade compatible add-ons.
+Upgrade and verify EKS add-ons after the control plane has been upgraded
+to Kubernetes `1.36`.
 
-The main add-ons are:
+## 1. Set environment variables
 
-| Add-on | Responsibility |
-|---|---|
-| kube-proxy | Kubernetes service networking |
-| vpc-cni | Pod networking and IP allocation |
-| coredns | Internal cluster DNS |
+``` bash
+export AWS_REGION="us-east-1"
+export CLUSTER_NAME="chandra"
+export TARGET_VERSION="1.36"
+```
 
-### 4.1 Discover compatible add-on versions
+## 2. Check available compatible versions
 
-Do not blindly use old hardcoded build numbers.
-
-Run:
-
-```bash
-for ADDON in kube-proxy vpc-cni coredns aws-ebs-csi-driver eks-pod-identity-agent metrics-server; do
-
+``` bash
+for ADDON in kube-proxy vpc-cni coredns aws-ebs-csi-driver eks-pod-identity-agent; do
   echo "Available versions for $ADDON"
 
   aws eks describe-addon-versions \
@@ -27,25 +23,27 @@ for ADDON in kube-proxy vpc-cni coredns aws-ebs-csi-driver eks-pod-identity-agen
     --region "$AWS_REGION" \
     --query "addons[].addonVersions[].{Version:addonVersion,Default:compatibilities[0].defaultVersion}" \
     --output table
-
 done
 ```
 
-Review the available versions and select a compatible recommended version.
+Select a version compatible with Kubernetes `1.36` for each add-on. Do
+not copy old build numbers without checking availability.
 
+## 3. Upgrade EKS managed add-ons
 
+Set the versions selected in the previous step:
 
-### 4.3 Update kube-proxy
-
-Set the version after checking compatibility:
-
-```bash
+``` bash
 export KUBE_PROXY_VERSION="REPLACE_WITH_COMPATIBLE_VERSION"
+export VPC_CNI_VERSION="REPLACE_WITH_COMPATIBLE_VERSION"
+export COREDNS_VERSION="REPLACE_WITH_COMPATIBLE_VERSION"
+export EBS_CSI_VERSION="REPLACE_WITH_COMPATIBLE_VERSION"
+export POD_IDENTITY_VERSION="REPLACE_WITH_COMPATIBLE_VERSION"
 ```
 
-Update:
+### 3.1 kube-proxy
 
-```bash
+``` bash
 aws eks update-addon \
   --cluster-name "$CLUSTER_NAME" \
   --addon-name kube-proxy \
@@ -54,17 +52,9 @@ aws eks update-addon \
   --region "$AWS_REGION"
 ```
 
-### 4.4 Update VPC CNI
+### 3.2 VPC CNI
 
-Set the compatible version:
-
-```bash
-export VPC_CNI_VERSION="REPLACE_WITH_COMPATIBLE_VERSION"
-```
-
-Update:
-
-```bash
+``` bash
 aws eks update-addon \
   --cluster-name "$CLUSTER_NAME" \
   --addon-name vpc-cni \
@@ -73,23 +63,9 @@ aws eks update-addon \
   --region "$AWS_REGION"
 ```
 
-Check VPC CNI pods:
+### 3.3 CoreDNS
 
-```bash
-kubectl get pods -n kube-system -l k8s-app=aws-node
-```
-
-### 4.5 Update CoreDNS
-
-Set the compatible version:
-
-```bash
-export COREDNS_VERSION="REPLACE_WITH_COMPATIBLE_VERSION"
-```
-
-Update:
-
-```bash
+``` bash
 aws eks update-addon \
   --cluster-name "$CLUSTER_NAME" \
   --addon-name coredns \
@@ -98,17 +74,9 @@ aws eks update-addon \
   --region "$AWS_REGION"
 ```
 
+### 3.4 Amazon EBS CSI Driver
 
-
----
-
-```bash
-export EBS_CSI_VERSION="REPLACE_WITH_COMPATIBLE_VERSION"
-```
-
-### 2.4 Update EBS CSI Driver
-
-```bash
+``` bash
 aws eks update-addon \
   --cluster-name "$CLUSTER_NAME" \
   --addon-name aws-ebs-csi-driver \
@@ -117,54 +85,13 @@ aws eks update-addon \
   --region "$AWS_REGION"
 ```
 
-### 2.5 IAM Permissions
+**IAM requirement:** Ensure the EBS CSI controller has the required
+permissions through EKS Pod Identity or IRSA. The AWS managed policy
+commonly used is `AmazonEBSCSIDriverPolicyV2`.
 
-The EBS CSI Driver requires AWS IAM permissions to create and manage EBS volumes.
+### 3.5 EKS Pod Identity Agent
 
-Recommended AWS managed policy:
-
-```text
-AmazonEBSCSIDriverPolicyV2
-```
-
-The controller must have an appropriate IAM role configured through EKS Pod Identity or IAM Roles for Service Accounts (IRSA).
-
-### 2.6 Verify Installation
-
-```bash
-kubectl get pods -n kube-system | grep ebs-csi
-```
-
-```bash
-kubectl get csidriver
-```
-
-Check add-on status:
-
-```bash
-aws eks describe-addon \
-  --cluster-name "$CLUSTER_NAME" \
-  --addon-name aws-ebs-csi-driver \
-  --region "$AWS_REGION"
-```
-
----
-
-## 3. EKS Pod Identity Agent
-
-### 3.1 Overview
-
-
-
-### 3.3 Set Compatible Version
-
-```bash
-export POD_IDENTITY_VERSION="REPLACE_WITH_COMPATIBLE_VERSION"
-```
-
-### 3.4 Update Pod Identity Agent
-
-```bash
+``` bash
 aws eks update-addon \
   --cluster-name "$CLUSTER_NAME" \
   --addon-name eks-pod-identity-agent \
@@ -173,186 +100,118 @@ aws eks update-addon \
   --region "$AWS_REGION"
 ```
 
-### 3.5 Verify Installation
+The agent runs on the worker nodes. Its operation depends on the node
+IAM role permissions required by the EKS Pod Identity feature.
 
-```bash
-kubectl get pods -n kube-system | grep pod-identity
-```
+## 4. Wait for managed add-ons
 
-Check DaemonSet:
-
-```bash
-kubectl get daemonset -n kube-system \
-  eks-pod-identity-agent
-```
-
-Check add-on status:
-
-```bash
-aws eks describe-addon \
-  --cluster-name "$CLUSTER_NAME" \
-  --addon-name eks-pod-identity-agent \
-  --region "$AWS_REGION"
-```
-
-**Note:** The Pod Identity Agent itself does not require a dedicated IAM role. It uses permissions from the EKS node IAM role.
-
----
-
-## 4. Metrics Server
-
-
-
-### 4.2 Add Helm Repository
-
-```bash
-helm repo add metrics-server \
-  https://kubernetes-sigs.github.io/metrics-server/
-
-helm repo update
-```
-
-### 4.3 Install or Upgrade Metrics Server
-
-```bash
-helm upgrade --install metrics-server \
-  metrics-server/metrics-server \
-  --namespace kube-system
-```
-
-### 4.4 Verify Installation
-
-Check deployment:
-
-```bash
-kubectl get deployment metrics-server \
-  -n kube-system
-```
-
-Check pods:
-
-```bash
-kubectl get pods -n kube-system | grep metrics-server
-```
-
-Check API availability:
-
-```bash
-kubectl get apiservices v1beta1.metrics.k8s.io
-```
-
-Check node metrics:
-
-```bash
-kubectl top nodes
-```
-
-Check pod metrics:
-
-```bash
-kubectl top pods -A
-```
-
----
-
-## 5. Verify All Three Add-ons
-
-### 5.1 List Installed EKS Add-ons
-
-```bash
-aws eks list-addons \
-  --cluster-name "$CLUSTER_NAME" \
-  --region "$AWS_REGION"
-```
-
-### 5.2 Check EKS Add-on Status
-
-```bash
-for ADDON in aws-ebs-csi-driver eks-pod-identity-agent; do
-
-  echo "Checking $ADDON"
-
-  aws eks describe-addon \
-    --cluster-name "$CLUSTER_NAME" \
-    --addon-name "$ADDON" \
-    --region "$AWS_REGION" \
-    --query "addon.{Name:addonName,Version:addonVersion,Status:status}" \
-    --output table
-
-done
-```
-
-### 5.3 Verify Kubernetes Resources
-
-```bash
-kubectl get pods -n kube-system
-```
-
-```bash
-kubectl get nodes
-```
-
-```bash
-kubectl top nodes
-```
-
-```bash
-helm list -n kube-system
-```
-
----
-
-
-### View EBS CSI Driver Logs
-
-```bash
-kubectl logs -n kube-system \
-  deployment/ebs-csi-controller \
-  -c ebs-plugin
-```
-
-### View Pod Identity Agent Logs
-
-```bash
-kubectl logs -n kube-system \
-  -l app.kubernetes.io/name=eks-pod-identity-agent
-```
-
-### View Metrics Server Logs
-
-```bash
-kubectl logs -n kube-system \
-  deployment/metrics-server
-```
-
----
-
-
-### 4.6 Wait for add-ons
-
-```bash
-for ADDON in kube-proxy vpc-cni coredns; do
-
+``` bash
+for ADDON in kube-proxy vpc-cni coredns aws-ebs-csi-driver eks-pod-identity-agent; do
   echo "Waiting for $ADDON"
 
   aws eks wait addon-active \
     --cluster-name "$CLUSTER_NAME" \
     --addon-name "$ADDON" \
     --region "$AWS_REGION"
-
 done
 ```
 
-Verify:
+## 5. Install or upgrade Metrics Server with Helm
 
-```bash
+Metrics Server is installed here using Helm; it is **not** included in
+the EKS managed add-on update commands above.
+
+``` bash
+helm repo add metrics-server https://kubernetes-sigs.github.io/metrics-server/
+helm repo update
+
+helm upgrade --install metrics-server \
+  metrics-server/metrics-server \
+  --namespace kube-system \
+  --create-namespace
+```
+
+## 6. Verify add-on status
+
+``` bash
+for ADDON in kube-proxy vpc-cni coredns aws-ebs-csi-driver eks-pod-identity-agent; do
+  echo "=========================================="
+  echo "Checking status for: $ADDON"
+  echo "=========================================="
+
+  aws eks describe-addon \
+    --cluster-name "$CLUSTER_NAME" \
+    --addon-name "$ADDON" \
+    --region "$AWS_REGION" \
+    --query "addon.{Name:addonName,Version:addonVersion,Status:status,Health:health.issues}" \
+    --output table
+done
+```
+
+List installed EKS add-ons:
+
+``` bash
 aws eks list-addons \
   --cluster-name "$CLUSTER_NAME" \
   --region "$AWS_REGION"
 ```
 
-```bash
+## 7. Verify Kubernetes resources
+
+``` bash
+kubectl get nodes
 kubectl get pods -n kube-system
+kubectl get csidriver
+kubectl get daemonset -n kube-system eks-pod-identity-agent
+kubectl get deployment -n kube-system metrics-server
+kubectl get apiservices v1beta1.metrics.k8s.io
 ```
 
-**Important:** `PRESERVE` is appropriate when you want to retain existing custom add-on settings. Review the add-on configuration schema and any conflicts before updating. Use `OVERWRITE` only when you have intentionally chosen to replace conflicting settings with AWS defaults.
+Check resource metrics:
+
+``` bash
+kubectl top nodes
+kubectl top pods -A
+```
+
+Check Helm release:
+
+``` bash
+helm list -n kube-system
+```
+
+## 8. Troubleshooting logs
+
+### EBS CSI Driver
+
+``` bash
+kubectl logs -n kube-system \
+  deployment/ebs-csi-controller \
+  -c ebs-plugin
+```
+
+### Pod Identity Agent
+
+``` bash
+kubectl logs -n kube-system \
+  -l app.kubernetes.io/name=eks-pod-identity-agent
+```
+
+### Metrics Server
+
+``` bash
+kubectl logs -n kube-system deployment/metrics-server
+```
+
+## Notes
+
+-   Run these steps after the EKS control plane is on the target
+    Kubernetes version.
+-   Confirm each selected add-on version supports the target Kubernetes
+    version before updating.
+-   `PRESERVE` retains existing custom add-on settings where possible.
+    Review configuration conflicts before upgrading.
+-   Use `OVERWRITE` only when you intentionally want EKS to replace
+    conflicting settings with the add-on defaults.
+-   Confirm every managed add-on reaches `ACTIVE` and that the
+    Kubernetes workloads and metrics checks succeed.
