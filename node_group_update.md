@@ -10,10 +10,6 @@ export CLUSTER_NAME="chandra"
 export NODEGROUP_NAME="eks-ubuntu-node-group"
 export TARGET_VERSION="1.36"
 
-export LT_ID="lt-0466923cd76d71770"
-export SOURCE_LT_VERSION="1"
-export NEW_AMI_ID=""
-export NEW_LT_VERSION=""
 ```
 
 Set `LT_ID` to the Launch Template ID currently attached to the node group. The source notes contain two different Launch Template IDs; verify the correct ID before continuing.
@@ -63,14 +59,18 @@ Confirm the AMI is `available` and has the expected architecture.
 
 ## 4. Inspect the current Launch Template
 
+```bash
 aws eks describe-nodegroup \
   --cluster-name chandra \
   --nodegroup-name eks-ubuntu-node-group \
   --region us-east-1 \
   --query "nodegroup.{Version:version,Status:status,AmiType:amiType,LaunchTemplate:launchTemplate,ReleaseVersion:releaseVersion}" \
   --output json
+```
 
+```bash
 export LT_ID="lt-0466923cd76d71770"
+```
 
 ```bash
 aws ec2 describe-launch-template-versions \
