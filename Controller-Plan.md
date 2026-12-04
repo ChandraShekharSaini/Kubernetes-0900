@@ -265,6 +265,12 @@ This command waits until the cluster becomes active.
 ### Method 3: Check Upgrade Details
 
 ```bash
+export YOUR_UPDATE_ID=""
+
+
+```
+
+```bash
 aws eks describe-update \
   --name "$CLUSTER_NAME" \
   --region "$AWS_REGION" \
