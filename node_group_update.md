@@ -63,6 +63,13 @@ Confirm the AMI is `available` and has the expected architecture.
 
 ## 4. Inspect the current Launch Template
 
+aws eks describe-nodegroup \
+  --cluster-name chandra \
+  --nodegroup-name eks-ubuntu-node-group \
+  --region us-east-1 \
+  --query "nodegroup.{Version:version,Status:status,AmiType:amiType,LaunchTemplate:launchTemplate,ReleaseVersion:releaseVersion}" \
+  --output json
+
 ```bash
 aws ec2 describe-launch-template-versions \
   --launch-template-id "$LT_ID" \
