@@ -274,7 +274,7 @@ export YOUR_UPDATE_ID=""
 aws eks describe-update \
   --name "$CLUSTER_NAME" \
   --region "$AWS_REGION" \
-  --update-id "YOUR_UPDATE_ID"
+  --update-id "$YOUR_UPDATE_ID"
 ```
 
 Replace `YOUR_UPDATE_ID` with the ID returned during the upgrade.
