@@ -160,7 +160,7 @@ aws eks list-addons \
 ### 6.2 Check Installed Add-on Versions
 
 ```bash
-for ADDON in kube-proxy vpc-cni coredns; do
+for ADDON in kube-proxy vpc-cni coredns aws-ebs-csi-driver eks-pod-identity-agent metrics-server; do
 
   echo "Checking $ADDON"
 
