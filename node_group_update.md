@@ -68,6 +68,9 @@ aws eks describe-nodegroup \
   --output json
 ```
 
+
+Save the Launch Template ID returned by the command:
+
 ```bash
 export LT_ID="lt-0466923cd76d71770"
 ```
