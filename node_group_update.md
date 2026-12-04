@@ -75,7 +75,7 @@ export LT_ID="lt-0466923cd76d71770"
 ```bash
 aws ec2 describe-launch-template-versions \
   --launch-template-id "$LT_ID" \
-  --versions "$SOURCE_LT_VERSION" \
+  --versions 1 \
   --region "$AWS_REGION" \
   --query "LaunchTemplateVersions[0].LaunchTemplateData" \
   --output json
