@@ -70,6 +70,8 @@ aws eks describe-nodegroup \
   --query "nodegroup.{Version:version,Status:status,AmiType:amiType,LaunchTemplate:launchTemplate,ReleaseVersion:releaseVersion}" \
   --output json
 
+export LT_ID="lt-0466923cd76d71770"
+
 ```bash
 aws ec2 describe-launch-template-versions \
   --launch-template-id "$LT_ID" \
